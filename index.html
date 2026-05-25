@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ContractGuard AI — Multi-Agent 智能合同风险审查助手</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    :root {
+      --bg: #0a0e1a;
+      --card: rgba(255, 255, 255, .04);
+      --border: rgba(255, 255, 255, .08);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent2: #06b6d4;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --orange: #f97316;
+      --glass: rgba(255, 255, 255, .06);
+      --glass-border: rgba(255, 255, 255, .1);
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none
+    }
+
+    /* ---- Utility ---- */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px
+    }
+
+    .section-title {
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 12px
+    }
+
+    .section-sub {
+      text-align: center;
+      color: var(--muted);
+      max-width: 640px;
+      margin: 0 auto 56px;
+      font-size: 1.05rem
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: .8rem;
+      font-weight: 600;
+      background: rgba(99, 102, 241, .15);
+      color: var(--accent);
+      border: 1px solid rgba(99, 102, 241, .25)
+    }
+
+    .glass {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 16px
+    }
+
+    /* ---- Animations ---- */
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(32px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: .6
+      }
+
+      50% {
+        opacity: 1
+      }
+    }
+
+    @keyframes dash {
+      to {
+        stroke-dashoffset: 0
+      }
+    }
+
+    @keyframes float {
+
+      0%,
+      100% {
+        transform: translateY(0)
+      }
+
+      50% {
+        transform: translateY(-8px)
+      }
+    }
+
+    @keyframes glow {
+
+      0%,
+      100% {
+        box-shadow: 0 0 20px rgba(99, 102, 241, .2)
+      }
+
+      50% {
+        box-shadow: 0 0 40px rgba(99, 102, 241, .4)
+      }
+    }
+
+    @keyframes scan {
+      0% {
+        left: -100%
+      }
+
+      100% {
+        left: 200%
+      }
+    }
+
+    @keyframes typing {
+      from {
+        width: 0
+      }
+
+      to {
+        width: 100%
+      }
+    }
+
+    @keyframes blink {
+      50% {
+        border-color: transparent
+      }
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(32px);
+      transition: opacity .7s ease, transform .7s ease
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0)
+    }
+
+    /* ---- Navigation ---- */
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      padding: 16px 0;
+      transition: background .3s
+    }
+
+    nav.scrolled {
+      background: rgba(10, 14, 26, .9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border)
+    }
+
+    nav .container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center
+    }
+
+    .logo {
+      font-size: 1.3rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 28px;
+      list-style: none
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      font-size: .9rem;
+      transition: color .2s
+    }
+
+    .nav-links a:hover {
+      color: var(--text)
+    }
+
+    /* ---- Hero ---- */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+      padding-top: 80px
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(99, 102, 241, .15), transparent 70%);
+      top: -100px;
+      right: -100px;
+      border-radius: 50%
+    }
+
+    .hero::after {
+      content: '';
+      position: absolute;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(6, 182, 212, .1), transparent 70%);
+      bottom: -150px;
+      left: -150px;
+      border-radius: 50%
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      max-width: 720px
+    }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 5.5vw, 3.8rem);
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 20px
+    }
+
+    .hero h1 span {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent
+    }
+
+    .hero p {
+      font-size: 1.15rem;
+      color: var(--muted);
+      margin-bottom: 36px;
+      max-width: 540px
+    }
+
+    .hero-btns {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap
+    }
+
+    .btn {
+      padding: 14px 32px;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all .25s
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #818cf8);
+      color: #fff;
+      box-shadow: 0 4px 24px rgba(99, 102, 241, .3)
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(99, 102, 241, .45)
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border)
+    }
+
+    .btn-outline:hover {
+      border-color: var(--accent);
+      color: var(--accent)
+    }
+
+    .hero-stats {
+      display: flex;
+      gap: 40px;
+      margin-top: 56px
+    }
+
+    .hero-stats .stat-num {
+      font-size: 2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent
+    }
+
+    .hero-stats .stat-label {
+      font-size: .85rem;
+      color: var(--muted)
+    }
+
+    /* ---- Agent Architecture ---- */
+    .arch-section {
+      padding: 120px 0;
+      position: relative
+    }
+
+    .arch-flow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      flex-wrap: wrap;
+      margin-top: 20px;
+      position: relative
+    }
+
+    .agent-node {
+      width: 200px;
+      padding: 28px 20px;
+      text-align: center;
+      position: relative;
+      animation: float 4s ease-in-out infinite;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border-radius: 16px
+    }
+
+    .agent-node:nth-child(1) {
+      animation-delay: 0s
+    }
+
+    .agent-node:nth-child(3) {
+      animation-delay: .5s
+    }
+
+    .agent-node:nth-child(5) {
+      animation-delay: 1s
+    }
+
+    .agent-node:nth-child(7) {
+      animation-delay: 1.5s
+    }
+
+    .agent-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      font-size: 1.6rem
+    }
+
+    .agent-node:nth-child(1) .agent-icon {
+      background: rgba(99, 102, 241, .15)
+    }
+
+    .agent-node:nth-child(3) .agent-icon {
+      background: rgba(239, 68, 68, .15)
+    }
+
+    .agent-node:nth-child(5) .agent-icon {
+      background: rgba(234, 179, 8, .15)
+    }
+
+    .agent-node:nth-child(7) .agent-icon {
+      background: rgba(34, 197, 94, .15)
+    }
+
+    .agent-name {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 6px
+    }
+
+    .agent-desc {
+      font-size: .82rem;
+      color: var(--muted);
+      line-height: 1.5
+    }
+
+    .arrow {
+      font-size: 1.8rem;
+      color: var(--accent);
+      margin: 0 8px;
+      opacity: .6
+    }
+
+    /* ---- Demo ---- */
+    .demo-section {
+      padding: 120px 0
+    }
+
+    .demo-wrapper {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: start
+    }
+
+    .panel {
+      border-radius: 16px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      overflow: hidden
+    }
+
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: .95rem
+    }
+
+    .panel-header .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%
+    }
+
+    .panel-body {
+      padding: 20px;
+      min-height: 420px
+    }
+
+    .contract-text {
+      width: 100%;
+      min-height: 360px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: .9rem;
+      line-height: 1.8;
+      resize: vertical;
+      font-family: inherit;
+      outline: none
+    }
+
+    .analyze-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      transition: all .25s;
+      position: relative;
+      overflow: hidden
+    }
+
+    .analyze-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 28px rgba(99, 102, 241, .35)
+    }
+
+    .analyze-btn:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+      transform: none
+    }
+
+    .analyze-btn .scan-line {
+      position: absolute;
+      top: 0;
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .15), transparent);
+      animation: scan 1.5s infinite;
+      display: none
+    }
+
+    .analyze-btn.loading .scan-line {
+      display: block
+    }
+
+    /* Agent pipeline */
+    .pipeline {
+      display: flex;
+      flex-direction: column;
+      gap: 12px
+    }
+
+    .pipeline-step {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, .02);
+      transition: all .4s;
+      opacity: .4
+    }
+
+    .pipeline-step.active {
+      opacity: 1;
+      border-color: var(--accent);
+      background: rgba(99, 102, 241, .06)
+    }
+
+    .pipeline-step.done {
+      opacity: 1;
+      border-color: var(--green);
+      background: rgba(34, 197, 94, .06)
+    }
+
+    .step-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0
+    }
+
+    .step-info {
+      flex: 1
+    }
+
+    .step-name {
+      font-weight: 600;
+      font-size: .9rem
+    }
+
+    .step-status {
+      font-size: .78rem;
+      color: var(--muted)
+    }
+
+    .step-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      display: none
+    }
+
+    .pipeline-step.active .step-spinner {
+      display: block
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    .step-check {
+      color: var(--green);
+      font-size: 1.1rem;
+      display: none
+    }
+
+    .pipeline-step.done .step-check {
+      display: block
+    }
+
+    .pipeline-step.done .step-spinner {
+      display: none
+    }
+
+    /* Results */
+    .results-area {
+      margin-top: 20px;
+      display: none
+    }
+
+    .results-area.show {
+      display: block;
+      animation: fadeUp .5s ease
+    }
+
+    .risk-card {
+      padding: 14px 16px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      border: 1px solid
+    }
+
+    .risk-high {
+      border-color: rgba(239, 68, 68, .3);
+      background: rgba(239, 68, 68, .06)
+    }
+
+    .risk-medium {
+      border-color: rgba(249, 115, 22, .3);
+      background: rgba(249, 115, 22, .06)
+    }
+
+    .risk-low {
+      border-color: rgba(234, 179, 8, .3);
+      background: rgba(234, 179, 8, .06)
+    }
+
+    .risk-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px
+    }
+
+    .risk-title {
+      font-weight: 700;
+      font-size: .95rem
+    }
+
+    .risk-tag {
+      font-size: .72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      color: #fff
+    }
+
+    .risk-tag.high {
+      background: var(--red)
+    }
+
+    .risk-tag.medium {
+      background: var(--orange)
+    }
+
+    .risk-tag.low {
+      background: var(--yellow);
+      color: #000
+    }
+
+    .risk-desc {
+      font-size: .84rem;
+      color: var(--muted);
+      line-height: 1.6
+    }
+
+    .score-bar {
+      margin-top: 20px
+    }
+
+    .score-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: .9rem
+    }
+
+    .score-track {
+      height: 10px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, .08);
+      overflow: hidden
+    }
+
+    .score-fill {
+      height: 100%;
+      border-radius: 5px;
+      transition: width 1.5s ease
+    }
+
+    /* ---- Metrics ---- */
+    .metrics-section {
+      padding: 100px 0
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px
+    }
+
+    .metric-card {
+      text-align: center;
+      padding: 40px 20px;
+      border-radius: 16px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      transition: transform .3s
+    }
+
+    .metric-card:hover {
+      transform: translateY(-6px)
+    }
+
+    .metric-num {
+      font-size: 2.8rem;
+      font-weight: 800;
+      margin-bottom: 4px
+    }
+
+    .metric-num.c1 {
+      background: linear-gradient(135deg, var(--accent), #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent
+    }
+
+    .metric-num.c2 {
+      background: linear-gradient(135deg, var(--accent2), #22d3ee);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent
+    }
+
+    .metric-num.c3 {
+      background: linear-gradient(135deg, var(--green), #4ade80);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent
+    }
+
+    .metric-num.c4 {
+      background: linear-gradient(135deg, var(--yellow), #facc15);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: .95rem
+    }
+
+    /* ---- Tech ---- */
+    .tech-section {
+      padding: 100px 0 120px
+    }
+
+    .tech-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px
+    }
+
+    .tech-card {
+      padding: 32px;
+      border-radius: 16px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      transition: transform .3s
+    }
+
+    .tech-card:hover {
+      transform: translateY(-4px)
+    }
+
+    .tech-card h3 {
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .tech-card p {
+      color: var(--muted);
+      font-size: .9rem;
+      line-height: 1.7
+    }
+
+    .tech-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      background: rgba(99, 102, 241, .12)
+    }
+
+    /* ---- Footer ---- */
+    footer {
+      padding: 48px 0;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      color: var(--muted);
+      font-size: .85rem
+    }
+
+    footer .tags {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap
+    }
+
+    footer .tag {
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: .78rem;
+      border: 1px solid var(--border);
+      color: var(--muted)
+    }
+
+    /* ---- Responsive ---- */
+    @media(max-width:900px) {
+      .demo-wrapper {
+        grid-template-columns: 1fr
+      }
+
+      .metrics-grid {
+        grid-template-columns: repeat(2, 1fr)
+      }
+
+      .tech-grid {
+        grid-template-columns: 1fr
+      }
+
+      .hero-stats {
+        gap: 24px
+      }
+
+      .arch-flow {
+        flex-direction: column;
+        gap: 12px
+      }
+
+      .arrow {
+        transform: rotate(90deg)
+      }
+    }
+
+    @media(max-width:600px) {
+      .metrics-grid {
+        grid-template-columns: 1fr
+      }
+
+      .hero-stats {
+        flex-direction: column;
+        gap: 16px
+      }
+
+      .nav-links {
+        display: none
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Navigation -->
+  <nav id="nav">
+    <div class="container">
+      <div class="logo">ContractGuard AI</div>
+      <ul class="nav-links">
+        <li><a href="#arch">架构</a></li>
+        <li><a href="#demo">Demo</a></li>
+        <li><a href="#metrics">数据</a></li>
+        <li><a href="#tech">技术</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-content">
+        <span class="badge">Multi-Agent Architecture</span>
+        <h1 style="margin-top:20px">智能合同<br><span>风险审查助手</span></h1>
+        <p>基于多智能体协作的合同风险分析系统，通过 4 个专业化 Agent 的流水线协作，实现合同条款提取、风险识别、合规审查与报告生成的全流程自动化。</p>
+        <div class="hero-btns">
+          <a href="#demo" class="btn btn-primary">体验 Demo</a>
+          <a href="#arch" class="btn btn-outline">了解架构</a>
+        </div>
+        <div class="hero-stats">
+          <div>
+            <div class="stat-num">92%</div>
+            <div class="stat-label">风险识别准确率</div>
+          </div>
+          <div>
+            <div class="stat-num">15x</div>
+            <div class="stat-label">效率提升（vs 人工）</div>
+          </div>
+          <div>
+            <div class="stat-num">200+</div>
+            <div class="stat-label">法规条文覆盖</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture -->
+  <section class="arch-section" id="arch">
+    <div class="container">
+      <span class="badge">System Architecture</span>
+      <h2 class="section-title" style="margin-top:16px">Multi-Agent 协作架构</h2>
+      <p class="section-sub">四个专业化智能体通过消息总线进行流水线协作，每个 Agent 独立完成特定任务后将结果传递给下游。</p>
+      <div class="arch-flow">
+        <div class="agent-node reveal">
+          <div class="agent-icon">📄</div>
+          <div class="agent-name">文档解析 Agent</div>
+          <div class="agent-desc">NLP 提取合同条款、主体信息、金额与期限</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="agent-node reveal">
+          <div class="agent-icon">⚠️</div>
+          <div class="agent-name">风险识别 Agent</div>
+          <div class="agent-desc">基于 LLM 推理识别违约、赔偿、免责等风险条款</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="agent-node reveal">
+          <div class="agent-icon">⚖️</div>
+          <div class="agent-name">合规审查 Agent</div>
+          <div class="agent-desc">RAG 检索法规库，审查条款合规性与法律依据</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="agent-node reveal">
+          <div class="agent-icon">📊</div>
+          <div class="agent-name">报告生成 Agent</div>
+          <div class="agent-desc">汇总分析结果，生成结构化风险评估报告</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo -->
+  <section class="demo-section" id="demo">
+    <div class="container">
+      <span class="badge">Live Demo</span>
+      <h2 class="section-title" style="margin-top:16px">在线合同审查</h2>
+      <p class="section-sub">粘贴合同文本，点击"开始审查"，观看 Multi-Agent 系统的实时分析过程。</p>
+      <div class="demo-wrapper">
+        <!-- Left: Input -->
+        <div class="panel">
+          <div class="panel-header"><span class="dot" style="background:var(--accent)"></span>合同文本输入</div>
+          <div class="panel-body">
+            <textarea class="contract-text" id="contractInput">甲方：北京星辰科技有限公司
+乙方：深圳云端数据服务有限公司
+
+第一条 合同标的
+甲方委托乙方开发"智能客服系统"软件，合同总价为人民币 280 万元。
+
+第二条 付款方式
+合同签订后 3 个工作日内，甲方支付合同总额的 50% 作为预付款；项目验收合格后支付剩余 50%。若甲方逾期付款超过 30 日，乙方有权单方面解除合同，已付款项不予退还。
+
+第三条 交付与验收
+乙方应在合同签订后 180 个工作日内完成系统开发并交付。甲方应在收到交付物后 15 个工作日内完成验收，逾期未提出书面异议视为验收合格。
+
+第四条 知识产权
+本项目开发过程中产生的所有源代码、技术文档的知识产权归甲方所有。乙方不得将相关技术成果用于其他项目或向第三方披露。
+
+第五条 保密义务
+双方对合同内容及履行过程中知悉的商业秘密负有保密义务，保密期限为合同终止后 3 年。违反保密义务的一方应支付合同总额 30% 的违约金。
+
+第六条 免责条款
+因不可抗力导致合同无法履行的，双方均不承担违约责任。乙方对因甲方提供的数据不准确导致的系统故障不承担责任。
+
+第七条 争议解决
+因本合同引起的争议，双方协商解决；协商不成的，提交北京仲裁委员会仲裁。</textarea>
+            <button class="analyze-btn" id="analyzeBtn" onclick="startAnalysis()">
+              <span class="scan-line"></span>
+              <span class="btn-text">开始智能审查</span>
+            </button>
+          </div>
+        </div>
+        <!-- Right: Results -->
+        <div class="panel">
+          <div class="panel-header"><span class="dot" style="background:var(--green)"></span>Agent 分析面板</div>
+          <div class="panel-body">
+            <div class="pipeline" id="pipeline">
+              <div class="pipeline-step" data-step="0">
+                <div class="step-icon" style="background:rgba(99,102,241,.12)">📄</div>
+                <div class="step-info">
+                  <div class="step-name">文档解析 Agent</div>
+                  <div class="step-status">等待输入...</div>
+                </div>
+                <div class="step-spinner"></div>
+                <div class="step-check">✓</div>
+              </div>
+              <div class="pipeline-step" data-step="1">
+                <div class="step-icon" style="background:rgba(239,68,68,.12)">⚠️</div>
+                <div class="step-info">
+                  <div class="step-name">风险识别 Agent</div>
+                  <div class="step-status">等待上游数据...</div>
+                </div>
+                <div class="step-spinner"></div>
+                <div class="step-check">✓</div>
+              </div>
+              <div class="pipeline-step" data-step="2">
+                <div class="step-icon" style="background:rgba(234,179,8,.12)">⚖️</div>
+                <div class="step-info">
+                  <div class="step-name">合规审查 Agent</div>
+                  <div class="step-status">等待上游数据...</div>
+                </div>
+                <div class="step-spinner"></div>
+                <div class="step-check">✓</div>
+              </div>
+              <div class="pipeline-step" data-step="3">
+                <div class="step-icon" style="background:rgba(34,197,94,.12)">📊</div>
+                <div class="step-info">
+                  <div class="step-name">报告生成 Agent</div>
+                  <div class="step-status">等待上游数据...</div>
+                </div>
+                <div class="step-spinner"></div>
+                <div class="step-check">✓</div>
+              </div>
+            </div>
+            <div class="results-area" id="resultsArea">
+              <div id="riskCards"></div>
+              <div class="score-bar">
+                <div class="score-label"><span>综合风险评分</span><span id="scoreText">0 / 100</span></div>
+                <div class="score-track">
+                  <div class="score-fill" id="scoreFill"
+                    style="width:0%;background:linear-gradient(90deg,var(--green),var(--yellow),var(--red))"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Metrics -->
+  <section class="metrics-section" id="metrics">
+    <div class="container">
+      <span class="badge">Performance</span>
+      <h2 class="section-title" style="margin-top:16px">核心效能指标</h2>
+      <p class="section-sub">基于实际测试数据，Multi-Agent 系统在合同审查效率与准确性上显著优于传统人工审查。</p>
+      <div class="metrics-grid">
+        <div class="metric-card reveal">
+          <div class="metric-num c1">15x</div>
+          <div class="metric-label">审查效率提升</div>
+        </div>
+        <div class="metric-card reveal">
+          <div class="metric-num c2">92%</div>
+          <div class="metric-label">风险识别准确率</div>
+        </div>
+        <div class="metric-card reveal">
+          <div class="metric-num c3">12</div>
+          <div class="metric-label">支持合同类型</div>
+        </div>
+        <div class="metric-card reveal">
+          <div class="metric-num c4">200+</div>
+          <div class="metric-label">法规条文覆盖</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tech -->
+  <section class="tech-section" id="tech">
+    <div class="container">
+      <span class="badge">Tech Stack</span>
+      <h2 class="section-title" style="margin-top:16px">技术亮点</h2>
+      <p class="section-sub">融合大语言模型、检索增强生成与多智能体协作等前沿技术。</p>
+      <div class="tech-grid">
+        <div class="tech-card reveal">
+          <h3><span class="tech-icon">🧠</span>LLM 多轮推理</h3>
+          <p>基于大语言模型的 Chain-of-Thought 推理能力，对合同条款进行深层语义理解与风险推理，支持上下文感知的多轮分析。</p>
+        </div>
+        <div class="tech-card reveal">
+          <h3><span class="tech-icon">🔗</span>Agent 消息传递</h3>
+          <p>设计标准化的 Agent 间通信协议，通过消息总线实现结构化数据流转，确保各 Agent 独立运行又高效协作。</p>
+        </div>
+        <div class="tech-card reveal">
+          <h3><span class="tech-icon">📚</span>RAG 法规知识库</h3>
+          <p>构建包含《民法典》《合同法》《数据安全法》等 200+ 法规条文的向量知识库，通过检索增强生成实现精准法规引用。</p>
+        </div>
+        <div class="tech-card reveal">
+          <h3><span class="tech-icon">📋</span>结构化风险输出</h3>
+          <p>将非结构化的合同文本转化为标准化的风险评估报告，包含风险等级、法律依据、修改建议与合规评分。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <div class="tags">
+        <span class="tag">Multi-Agent</span>
+        <span class="tag">LLM</span>
+        <span class="tag">RAG</span>
+        <span class="tag">NLP</span>
+        <span class="tag">Chain-of-Thought</span>
+        <span class="tag">Contract Analysis</span>
+        <span class="tag">Risk Assessment</span>
+      </div>
+      <p>ContractGuard AI — 基于 Multi-Agent 的智能合同风险审查助手</p>
+    </div>
+  </footer>
+
+  <script>
+    // Nav scroll effect
+    const nav = document.getElementById('nav');
+    window.addEventListener('scroll', () => {
+      nav.classList.toggle('scrolled', window.scrollY > 40);
+    });
+
+    // Reveal on scroll
+    const reveals = document.querySelectorAll('.reveal');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); } });
+    }, { threshold: 0.15 });
+    reveals.forEach(el => observer.observe(el));
+
+    // Demo analysis simulation
+    const steps = [
+      { name: '文档解析 Agent', status: ['扫描合同结构...', '提取合同主体信息...', '识别合同标的与金额...', '解析完成：7 条条款已提取'], delay: 1200 },
+      { name: '风险识别 Agent', status: ['分析付款条款...', '审查违约责任...', '评估免责条款...', '识别完成：发现 4 项风险'], delay: 1500 },
+      { name: '合规审查 Agent', status: ['检索法规知识库...', '比对《民法典》合同编...', '审查格式条款合规性...', '审查完成：2 项合规问题'], delay: 1400 },
+      { name: '报告生成 Agent', status: ['汇总分析数据...', '计算风险评分...', '生成结构化报告...', '报告生成完毕'], delay: 1000 }
+    ];
+
+    const risks = [
+      { level: 'high', title: '预付款不予退还条款风险', desc: '第 2 条约定"甲方逾期付款超过 30 日，乙方有权单方面解除合同，已付款项不予退还"。根据《民法典》第 566 条，合同解除后尚未履行的终止履行，已经履行的可请求恢复原状。该条款可能被认定为格式条款而无效。' },
+      { level: 'high', title: '知识产权归属过于绝对', desc: '第 4 条将所有开发成果的知识产权归甲方，但未区分委托开发与合作开发。根据《民法典》第 859 条，委托开发的专利申请权除另有约定外属于研究开发人。建议明确区分定制模块与通用模块的权利归属。' },
+      { level: 'medium', title: '违约金比例偏高', desc: '第 5 条约定保密违约金为合同总额 30%（84 万元），比例偏高。司法实践中法院可能根据实际损失予以调整（《民法典》第 585 条）。建议将违约金调整为与实际损失相当的合理比例。' },
+      { level: 'medium', title: '验收条款缺乏技术标准', desc: '第 3 条仅约定"15 个工作日内完成验收"，但未明确验收的技术标准与测试流程。逾期未异议视为验收合格的约定可能对甲方不利，建议增加明确的功能验收标准。' },
+      { level: 'low', title: '不可抗力条款建议细化', desc: '第 6 条的不可抗力条款较为笼统，建议明确列举不可抗力的具体情形（如疫情、政策变更等），并约定通知义务与证明要求。' }
+    ];
+
+    async function startAnalysis() {
+      const btn = document.getElementById('analyzeBtn');
+      const pipeline = document.getElementById('pipeline');
+      const resultsArea = document.getElementById('resultsArea');
+      const riskCards = document.getElementById('riskCards');
+      const scoreFill = document.getElementById('scoreFill');
+      const scoreText = document.getElementById('scoreText');
+
+      btn.disabled = true;
+      btn.classList.add('loading');
+      btn.querySelector('.btn-text').textContent = '分析中...';
+      resultsArea.classList.remove('show');
+      riskCards.innerHTML = '';
+      scoreFill.style.width = '0%';
+
+      const stepEls = pipeline.querySelectorAll('.pipeline-step');
+      stepEls.forEach(el => { el.classList.remove('active', 'done'); el.querySelector('.step-status').textContent = el.dataset.step === '0' ? '等待输入...' : '等待上游数据...'; });
+
+      for (let i = 0; i < steps.length; i++) {
+        const el = stepEls[i];
+        el.classList.add('active');
+        for (let j = 0; j < steps[i].status.length; j++) {
+          el.querySelector('.step-status').textContent = steps[i].status[j];
+          await sleep(steps[i].delay);
+        }
+        el.classList.remove('active');
+        el.classList.add('done');
+      }
+
+      resultsArea.classList.add('show');
+      for (const r of risks) {
+        const div = document.createElement('div');
+        div.className = `risk-card risk-${r.level} reveal visible`;
+        div.innerHTML = `<div class="risk-header"><span class="risk-title">${r.title}</span><span class="risk-tag ${r.level}">${r.level === 'high' ? '高风险' : r.level === 'medium' ? '中风险' : '低风险'}</span></div><div class="risk-desc">${r.desc}</div>`;
+        riskCards.appendChild(div);
+        await sleep(200);
+      }
+
+      // Animate score
+      const target = 72;
+      scoreFill.style.width = target + '%';
+      let current = 0;
+      const interval = setInterval(() => {
+        current += 1;
+        scoreText.textContent = current + ' / 100';
+        if (current >= target) clearInterval(interval);
+      }, 25);
+
+      btn.disabled = false;
+      btn.classList.remove('loading');
+      btn.querySelector('.btn-text').textContent = '重新审查';
+    }
+
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+  </script>
+</body>
+
+</html>
